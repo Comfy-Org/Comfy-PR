@@ -1099,7 +1099,9 @@ ${
 
 `;
 
-  const formattedReport = fitSlackMarkdown(await prettier.format(rawReport, { parser: "markdown" }));
+  const formattedReport = fitSlackMarkdown(
+    await prettier.format(rawReport, { parser: "markdown" }),
+  );
   logger.info(formattedReport);
 
   task = await save({ ...task, bugfixCommits });
@@ -1111,10 +1113,17 @@ ${
     process.env.DRY_RUN = "";
 
     if (formattedReport.trim() !== task.slackMessage?.text?.trim()) {
-      const msg = await upsertSlackMarkdownMessage({
-        channelName: config.slackChannelName,
-        markdown: formattedReport,
-        url: task.slackMessage?.url,
+      const upsert = (markdown: string) =>
+        upsertSlackMarkdownMessage({
+          channelName: config.slackChannelName,
+          markdown,
+          url: task.slackMessage?.url,
+        });
+      // Slack's size check is stricter than our estimate on some edits; retry once at half size
+      const msg = await upsert(formattedReport).catch((e: unknown) => {
+        if ((e as { data?: { error?: string } })?.data?.error !== "msg_too_long") throw e;
+        logger.warn("Slack msg_too_long on the release report, retrying at half size");
+        return upsert(fitSlackMarkdown(formattedReport, 5500));
       });
       task = await save({
         ...task,
