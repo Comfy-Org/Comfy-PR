@@ -6,6 +6,7 @@ import isCI from "is-ci";
 import sflow from "sflow";
 import { upsertSlackMarkdownMessage } from "../gh-desktop-release-notification/upsertSlackMessage";
 import { fitSlackMarkdown } from "./fitSlackMarkdown";
+import { publishReport } from "./publishReport";
 import urlRegexSafe from "url-regex-safe";
 import { ghc } from "@/lib/github/githubCached";
 import { logger } from "@/src/logger";
@@ -1111,25 +1112,17 @@ ${
   } else {
     process.env.DRY_RUN = "";
 
-    if (formattedReport.trim() !== task.slackMessage?.text?.trim()) {
-      const upsert = (markdown: string) =>
+    const slackMessage = await publishReport({
+      fullReport,
+      previousText: task.slackMessage?.text,
+      upsert: (markdown) =>
         upsertSlackMarkdownMessage({
           channelName: config.slackChannelName,
           markdown,
           url: task.slackMessage?.url,
-        });
-      // Slack's size check is stricter than our estimate on some edits; retry once at half size
-      const msg = await upsert(formattedReport).catch((e: unknown) => {
-        if ((e as { data?: { error?: string } })?.data?.error !== "msg_too_long") throw e;
-        logger.warn("Slack msg_too_long on the release report, retrying at half size");
-        return upsert(fitSlackMarkdown(fullReport, 5500));
-      });
-      // store the full-budget report so an unchanged report is not re-sent (and re-refused) next run
-      task = await save({
-        ...task,
-        slackMessage: { text: formattedReport, channel: msg.channel, url: msg.url },
-      });
-    }
+        }),
+    });
+    if (slackMessage) task = await save({ ...task, slackMessage });
   }
   return {
     ...task,

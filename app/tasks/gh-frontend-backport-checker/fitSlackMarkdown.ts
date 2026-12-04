@@ -1,8 +1,4 @@
-/**
- * Length of a report as Slack stores it: each emoji becomes its `:name:` (about 13 chars) and each
- * link's URL gains `<>`. chat.update rejects a markdown block once this stored form passes ~12k
- * even when the raw markdown is shorter (a 10.8k-char v1.61.9 report stored as ~12.5k).
- */
+/** Report length as Slack stores it, with emoji expanded to `:name:` and link URLs wrapped in `<>`. */
 export function slackStoredLength(markdown: string): number {
   const emoji = markdown.match(/\p{Extended_Pictographic}/gu)?.length ?? 0;
   const links = markdown.match(/\]\(/g)?.length ?? 0;
