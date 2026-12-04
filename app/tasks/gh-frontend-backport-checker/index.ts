@@ -6,6 +6,7 @@ import isCI from "is-ci";
 import sflow from "sflow";
 import { upsertSlackMarkdownMessage } from "../gh-desktop-release-notification/upsertSlackMessage";
 import { fitSlackMarkdown } from "./fitSlackMarkdown";
+import { publishReport } from "./publishReport";
 import urlRegexSafe from "url-regex-safe";
 import { ghc } from "@/lib/github/githubCached";
 import { logger } from "@/src/logger";
@@ -1124,7 +1125,8 @@ ${
 
 `;
 
-  const formattedReport = fitSlackMarkdown(await prettier.format(rawReport, { parser: "markdown" }));
+  const fullReport = await prettier.format(rawReport, { parser: "markdown" });
+  const formattedReport = fitSlackMarkdown(fullReport);
   logger.info(formattedReport);
 
   task = await save({ ...task, bugfixCommits });
@@ -1135,17 +1137,17 @@ ${
   } else {
     process.env.DRY_RUN = "";
 
-    if (formattedReport.trim() !== task.slackMessage?.text?.trim()) {
-      const msg = await upsertSlackMarkdownMessage({
-        channelName: config.slackChannelName,
-        markdown: formattedReport,
-        url: task.slackMessage?.url,
-      });
-      task = await save({
-        ...task,
-        slackMessage: { text: msg.text, channel: msg.channel, url: msg.url },
-      });
-    }
+    const slackMessage = await publishReport({
+      fullReport,
+      previousText: task.slackMessage?.text,
+      upsert: (markdown) =>
+        upsertSlackMarkdownMessage({
+          channelName: config.slackChannelName,
+          markdown,
+          url: task.slackMessage?.url,
+        }),
+    });
+    if (slackMessage) task = await save({ ...task, slackMessage });
   }
   return {
     ...task,
