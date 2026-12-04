@@ -1,7 +1,4 @@
-/**
- * Order releases for one checker run: least recently checked first (never checked counts as 0),
- * ties newest first by `created_at`, so a run cut short by the time budget resumes where it stopped.
- */
+/** Returns a copy ordered least recently checked first (never checked = 0), ties newest `created_at` first. */
 export function orderReleasesForRun<T extends { html_url: string; created_at: string }>(
   releases: readonly T[],
   lastCheckedAt: ReadonlyMap<string, number>,

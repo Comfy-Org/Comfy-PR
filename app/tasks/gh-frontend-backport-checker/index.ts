@@ -43,9 +43,6 @@ import { orderReleasesForRun } from "./releaseSchedule";
  *      - `maxMinorVersionsBehind` (4) — only show releases whose minor version
  *        is at most 4 behind the latest (e.g. if latest is v1.40, v1.36 is
  *        included but v1.35 is not)
- *    Each run checks releases least recently checked first and stops starting
- *    new ones after `releaseCheckBudgetMs` (4 min), so the combined-tasks step
- *    finishes inside its 10-minute timeout and every release is reached in turn.
  *
  * 3. EXTRACT COMPARE LINK FROM RELEASE BODY
  *    Each release body contains a GitHub compare URL (e.g.
@@ -216,8 +213,6 @@ const config = {
   maxReleasesToCheck: 10, // fetch more releases, then filter by version distance
   maxMinorVersionsBehind: 4, // stop showing backport warnings after this many minor versions behind latest
   processSince: new Date("2026-01-06T00:00:00Z").toISOString(), // only process releases since this date, to avoid posting too msgs in old releases
-  // stop starting new releases after this long; one release can take ~4 min and the
-  // combined-tasks step times out at 10 min (.github/workflows/gh-combined-tasks.yaml)
   releaseCheckBudgetMs: 4 * 60 * 1000,
 
   // 2. identify bugfix commits
@@ -463,8 +458,6 @@ export default async function runGithubFrontendBackportCheckerTask() {
     return await save({ ...task, compareLink });
   }
 
-  // Checking every release takes longer than the combined-tasks step timeout, so each run
-  // checks the least recently checked releases until the budget is used.
   const lastCheckedAt = new Map(
     (
       await GithubFrontendBackportCheckerTask.find(
